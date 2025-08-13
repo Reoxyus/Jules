@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Local AI Chat</title>
+    <style>
+        :root {
+            --body-bg: #f4f4f9;
+            --sidebar-bg: #ffffff;
+            --chat-bg: #ffffff;
+            --user-msg-bg: #dcf8c6;
+            --ai-msg-bg: #f1f1f1;
+            --text-color: #333333;
+            --border-color: #e0e0e0;
+            --input-bg: #ffffff;
+            --button-bg: #007bff;
+            --button-text-color: #ffffff;
+            --button-hover-bg: #0056b3;
+            --icon-color: #555555;
+            --sidebar-hover-bg: #f0f0f0;
+            --shadow-color: rgba(0, 0, 0, 0.1);
+            --code-bg: #eef1f3;
+            --code-text-color: #333;
+        }
+
+        body.dark-mode {
+            --body-bg: #121212;
+            --sidebar-bg: #1e1e1e;
+            --chat-bg: #1e1e1e;
+            --user-msg-bg: #2a3942;
+            --ai-msg-bg: #333333;
+            --text-color: #e0e0e0;
+            --border-color: #3a3a3a;
+            --input-bg: #2c2c2c;
+            --button-bg: #007bff;
+            --button-text-color: #ffffff;
+            --button-hover-bg: #0056b3;
+            --icon-color: #bbbbbb;
+            --sidebar-hover-bg: #2c2c2c;
+            --shadow-color: rgba(0, 0, 0, 0.3);
+            --code-bg: #2d2d2d;
+            --code-text-color: #f1f1f1;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            margin: 0;
+            display: flex;
+            height: 100vh;
+            background-color: var(--body-bg);
+            color: var(--text-color);
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        #sidebar {
+            width: 260px;
+            background-color: var(--sidebar-bg);
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            padding: 10px;
+            box-shadow: 2px 0 5px var(--shadow-color);
+            transition: background-color 0.3s, border-color 0.3s;
+        }
+
+        #new-chat-button {
+            padding: 12px;
+            background-color: var(--button-bg);
+            color: var(--button-text-color);
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-bottom: 10px;
+            transition: background-color 0.3s;
+        }
+
+        #new-chat-button:hover {
+            background-color: var(--button-hover-bg);
+        }
+
+        #chat-history {
+            flex-grow: 1;
+            overflow-y: auto;
+            padding-right: 5px;
+        }
+
+        .chat-history-item {
+            padding: 10px;
+            border-radius: 5px;
+            cursor: pointer;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            margin-bottom: 5px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .chat-history-item:hover {
+            background-color: var(--sidebar-hover-bg);
+        }
+
+        .chat-history-item.active {
+            background-color: var(--button-bg);
+            color: var(--button-text-color);
+        }
+
+        .delete-chat-button {
+            background: none;
+            border: none;
+            color: var(--icon-color);
+            cursor: pointer;
+            visibility: hidden;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+
+        .chat-history-item:hover .delete-chat-button {
+            visibility: visible;
+            opacity: 1;
+        }
+
+        #sidebar-footer {
+            padding-top: 10px;
+            border-top: 1px solid var(--border-color);
+        }
+
+        #search-conversations {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid var(--border-color);
+            border-radius: 5px;
+            background-color: var(--input-bg);
+            color: var(--text-color);
+            box-sizing: border-box;
+            margin-bottom: 10px;
+        }
+
+        #theme-toggle {
+            width: 100%;
+            padding: 10px;
+            background-color: var(--sidebar-hover-bg);
+            color: var(--text-color);
+            border: 1px solid var(--border-color);
+            border-radius: 5px;
+            cursor: pointer;
+            text-align: center;
+        }
+
+        #main-content {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        #chat-header {
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            padding: 10px 20px;
+            border-bottom: 1px solid var(--border-color);
+            background-color: var(--chat-bg);
+        }
+
+        #model-select {
+            padding: 8px 12px;
+            border-radius: 5px;
+            border: 1px solid var(--border-color);
+            background-color: var(--input-bg);
+            color: var(--text-color);
+        }
+
+        #chat-window {
+            flex-grow: 1;
+            padding: 20px;
+            overflow-y: auto;
+            background-color: var(--body-bg);
+        }
+
+        .message {
+            margin-bottom: 15px;
+            max-width: 80%;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .message.user {
+            align-self: flex-end;
+            align-items: flex-end;
+        }
+
+        .message.ai {
+            align-self: flex-start;
+            align-items: flex-start;
+        }
+
+        .message-bubble {
+            padding: 10px 15px;
+            border-radius: 18px;
+            line-height: 1.5;
+        }
+
+        .message.user .message-bubble {
+            background-color: var(--user-msg-bg);
+            color: var(--text-color);
+        }
+
+        .message.ai .message-bubble {
+            background-color: var(--ai-msg-bg);
+        }
+
+        .message-bubble pre {
+            background-color: var(--code-bg);
+            color: var(--code-text-color);
+            padding: 15px;
+            border-radius: 8px;
+            overflow-x: auto;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 14px;
+        }
+
+        .message-bubble pre code {
+            padding: 0;
+            margin: 0;
+            background: none;
+            font-size: inherit;
+        }
+
+        .message-meta {
+            font-size: 0.75rem;
+            color: #888;
+            margin-top: 5px;
+            display: flex;
+            align-items: center;
+        }
+
+        .message-meta span {
+            margin-right: 10px;
+        }
+
+        .copy-button {
+            background: none;
+            border: none;
+            color: var(--icon-color);
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        #chat-input-area {
+            padding: 20px;
+            border-top: 1px solid var(--border-color);
+            background-color: var(--chat-bg);
+        }
+
+        #chat-input-area form {
+            display: flex;
+        }
+
+        #message-input {
+            flex-grow: 1;
+            padding: 12px;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            background-color: var(--input-bg);
+            color: var(--text-color);
+            font-size: 16px;
+            margin-right: 10px;
+        }
+
+        #send-button {
+            padding: 12px 20px;
+            background-color: var(--button-bg);
+            color: var(--button-text-color);
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: background-color 0.3s;
+        }
+
+        #send-button:hover {
+            background-color: var(--button-hover-bg);
+        }
+
+        #send-button:disabled {
+            background-color: #cccccc;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body>
+
+    <aside id="sidebar">
+        <button id="new-chat-button">New Chat</button>
+        <div id="chat-history">
+            <!-- Chat history items will be populated here -->
+        </div>
+        <div id="sidebar-footer">
+            <input type="text" id="search-conversations" placeholder="Search...">
+            <button id="theme-toggle">Toggle Theme</button>
+        </div>
+    </aside>
+
+    <main id="main-content">
+        <header id="chat-header">
+            <select id="model-select">
+                <option>Loading models...</option>
+            </select>
+        </header>
+        <div id="chat-window">
+            <!-- Messages will appear here -->
+             <div class="message ai">
+                <div class="message-bubble">
+                    <p>Hello! I'm your local AI assistant. Select a model and start chatting.</p>
+                </div>
+            </div>
+        </div>
+        <div id="chat-input-area">
+            <form id="message-form">
+                <input type="text" id="message-input" placeholder="Type your message..." autocomplete="off">
+                <button type="submit" id="send-button">Send</button>
+            </form>
+        </div>
+    </main>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const newChatButton = document.getElementById('new-chat-button');
+            const chatHistory = document.getElementById('chat-history');
+            const searchConversations = document.getElementById('search-conversations');
+            const themeToggle = document.getElementById('theme-toggle');
+            const modelSelect = document.getElementById('model-select');
+            const chatWindow = document.getElementById('chat-window');
+            const messageForm = document.getElementById('message-form');
+            const messageInput = document.getElementById('message-input');
+            const sendButton = document.getElementById('send-button');
+
+            const API_BASE_URL = 'http://localhost:1234/v1';
+
+            let conversations = {};
+            let currentChatId = null;
+            let abortController = null;
+            let messageIdCounter = 0;
+
+            // --- STATE MANAGEMENT ---
+            function saveConversations() {
+                localStorage.setItem('chatConversations', JSON.stringify(conversations));
+            }
+
+            function loadConversations() {
+                const saved = localStorage.getItem('chatConversations');
+                if (saved) {
+                    conversations = JSON.parse(saved);
+                } else {
+                    // Start with a default empty state if nothing is saved
+                    startNewChat();
+                }
+            }
+
+            function getActiveModel() {
+                return modelSelect.value;
+            }
+
+            // --- UI RENDERING ---
+            function renderChatHistory() {
+                chatHistory.innerHTML = '';
+                const filteredIds = Object.keys(conversations).filter(id => {
+                    const conversation = conversations[id];
+                    if (!conversation.messages || conversation.messages.length === 0) return false;
+                    const firstUserMessage = conversation.messages.find(m => m.role === 'user');
+                    const title = firstUserMessage ? firstUserMessage.content : `Chat ${id}`;
+                    return title.toLowerCase().includes(searchConversations.value.toLowerCase());
+                });
+
+                filteredIds.sort((a, b) => conversations[b].timestamp - conversations[a].timestamp).forEach(id => {
+                    const conversation = conversations[id];
+                    if (!conversation.messages || conversation.messages.length === 0) return;
+                    const firstUserMessage = conversation.messages.find(m => m.role === 'user');
+                    const title = firstUserMessage ? firstUserMessage.content : `Chat ${id}`;
+
+                    const item = document.createElement('div');
+                    item.className = 'chat-history-item';
+                    item.dataset.chatId = id;
+                    if (id === currentChatId) {
+                        item.classList.add('active');
+                    }
+
+                    const itemText = document.createElement('span');
+                    itemText.textContent = title;
+                    item.appendChild(itemText);
+
+                    const deleteBtn = document.createElement('button');
+                    deleteBtn.innerHTML = '&#128465;'; // Trash can icon
+                    deleteBtn.className = 'delete-chat-button';
+                    deleteBtn.onclick = (e) => {
+                        e.stopPropagation();
+                        deleteChat(id);
+                    };
+                    item.appendChild(deleteBtn);
+
+                    item.onclick = () => loadChat(id);
+                    chatHistory.appendChild(item);
+                });
+            }
+
+            function addMessageToChatWindow(message, tps = null) {
+                const messageDiv = document.createElement('div');
+                messageDiv.className = `message ${message.role}`;
+
+                const bubble = document.createElement('div');
+                bubble.className = 'message-bubble';
+
+                // Use a unique ID for the content part of the bubble to allow for streaming updates
+                const contentId = `message-content-${messageIdCounter++}`;
+                bubble.innerHTML = `<div id="${contentId}">${message.content}</div>`;
+
+                messageDiv.appendChild(bubble);
+
+                if (message.role === 'ai') {
+                    const meta = document.createElement('div');
+                    meta.className = 'message-meta';
+
+                    const timestamp = new Date().toLocaleTimeString();
+                    meta.innerHTML = `<span>${timestamp}</span>`;
+
+                    if (tps) {
+                        meta.innerHTML += `<span>TPS: ${tps.toFixed(2)}</span>`;
+                    }
+
+                    const copyBtn = document.createElement('button');
+                    copyBtn.className = 'copy-button';
+                    copyBtn.textContent = 'Copy';
+                    copyBtn.onclick = () => {
+                        navigator.clipboard.writeText(message.content).then(() => {
+                            copyBtn.textContent = 'Copied!';
+                            setTimeout(() => copyBtn.textContent = 'Copy', 2000);
+                        });
+                    };
+                    meta.appendChild(copyBtn);
+                    messageDiv.appendChild(meta);
+                }
+
+                chatWindow.appendChild(messageDiv);
+                chatWindow.scrollTop = chatWindow.scrollHeight;
+                return contentId;
+            }
+
+            function loadChat(chatId) {
+                if (!conversations[chatId]) return;
+                currentChatId = chatId;
+                chatWindow.innerHTML = '';
+                conversations[chatId].messages.forEach(msg => addMessageToChatWindow(msg));
+                renderChatHistory();
+            }
+
+            // --- CORE LOGIC ---
+            function startNewChat() {
+                if (abortController) {
+                    abortController.abort();
+                }
+                const newId = `chat_${Date.now()}`;
+                conversations[newId] = {
+                    id: newId,
+                    messages: [],
+                    timestamp: Date.now()
+                };
+                currentChatId = newId;
+                chatWindow.innerHTML = `
+                    <div class="message ai">
+                        <div class="message-bubble">
+                            <p>Hello! Select a model and start a new conversation.</p>
+                        </div>
+                    </div>`;
+                messageInput.value = '';
+                messageInput.focus();
+                renderChatHistory();
+                saveConversations();
+            }
+
+            function deleteChat(chatId) {
+                if (confirm('Are you sure you want to delete this chat?')) {
+                    delete conversations[chatId];
+                    if (currentChatId === chatId) {
+                        const remainingChats = Object.keys(conversations);
+                        if (remainingChats.length > 0) {
+                            loadChat(remainingChats[0]);
+                        } else {
+                            startNewChat();
+                        }
+                    }
+                    saveConversations();
+                    renderChatHistory();
+                }
+            }
+
+            async function fetchModels() {
+                try {
+                    const response = await fetch(`${API_BASE_URL}/models`);
+                    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                    const data = await response.json();
+
+                    modelSelect.innerHTML = '';
+                    if (data.data && data.data.length > 0) {
+                        data.data.forEach(model => {
+                            const option = document.createElement('option');
+                            option.value = model.id;
+                            option.textContent = model.id.split('/').pop(); // Show a cleaner name
+                            modelSelect.appendChild(option);
+                        });
+                    } else {
+                        modelSelect.innerHTML = '<option>No models found</option>';
+                    }
+                } catch (error) {
+                    console.error('Error fetching models:', error);
+                    modelSelect.innerHTML = '<option>Error loading models</option>';
+                    addMessageToChatWindow({
+                        role: 'ai',
+                        content: `Error: Could not fetch models from LM Studio. Make sure the server is running at ${API_BASE_URL}.`
+                    });
+                }
+            }
+
+            function renderMarkdown(text) {
+                const segments = text.split('```');
+                let html = '';
+
+                segments.forEach((segment, index) => {
+                    // Escape HTML characters in all segments to prevent XSS
+                    const escapedSegment = segment
+                        .replace(/&/g, "&amp;")
+                        .replace(/</g, "&lt;")
+                        .replace(/>/g, "&gt;")
+                        .replace(/"/g, "&quot;")
+                        .replace(/'/g, "&#039;");
+
+                    if (index % 2 === 0) {
+                        // Normal text segment: convert newlines to <br>
+                        html += escapedSegment.replace(/\n/g, '<br>');
+                    } else {
+                        // Code block segment: wrap in <pre><code>
+                        // The first line might be a language hint, we'll just display it.
+                        if (escapedSegment.trim()) {
+                           html += `<pre><code>${escapedSegment.trim()}</code></pre>`;
+                        }
+                    }
+                });
+                return html;
+            }
+
+            async function handleFormSubmit(e) {
+                e.preventDefault();
+                const userInput = messageInput.value.trim();
+                if (!userInput) return;
+
+                const userMessage = { role: 'user', content: userInput };
+                conversations[currentChatId].messages.push(userMessage);
+                addMessageToChatWindow(userMessage);
+                saveConversations();
+                renderChatHistory(); // Update title if it's the first message
+
+                messageInput.value = '';
+                sendButton.disabled = true;
+
+                const aiMessage = { role: 'ai', content: '' };
+                conversations[currentChatId].messages.push(aiMessage);
+                const aiMessageContentId = addMessageToChatWindow(aiMessage);
+                const aiMessageContentElement = document.getElementById(aiMessageContentId);
+
+                abortController = new AbortController();
+                const startTime = Date.now();
+
+                try {
+                    const messagesForApi = conversations[currentChatId].messages.slice(0, -1).map(msg => {
+                        return msg.role === 'ai' ? { ...msg, role: 'assistant' } : msg;
+                    });
+
+                    const response = await fetch(`${API_BASE_URL}/chat/completions`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            model: getActiveModel(),
+                            messages: messagesForApi,
+                            stream: true
+                        }),
+                        signal: abortController.signal
+                    });
+
+                    if (!response.body) throw new Error("No response body");
+
+                    const reader = response.body.getReader();
+                    const decoder = new TextDecoder();
+                    let done = false;
+                    let completionText = '';
+                    let usage = null;
+
+                    while (!done) {
+                        const { value, done: readerDone } = await reader.read();
+                        done = readerDone;
+                        const chunk = decoder.decode(value, { stream: true });
+                        const lines = chunk.split('\n').filter(line => line.trim() !== '');
+
+                        for (const line of lines) {
+                            if (line.startsWith('data: ')) {
+                                const dataStr = line.substring(6);
+                                if (dataStr === '[DONE]') {
+                                    done = true;
+                                    break;
+                                }
+                                try {
+                                    const data = JSON.parse(dataStr);
+                                    if (data.choices[0].delta.content) {
+                                        completionText += data.choices[0].delta.content;
+                                        aiMessageContentElement.innerHTML = renderMarkdown(completionText);
+                                        chatWindow.scrollTop = chatWindow.scrollHeight;
+                                    }
+                                    if (data.usage) {
+                                        usage = data.usage;
+                                    }
+                                } catch(e) {
+                                    console.error('Error parsing stream data:', e, "Data string:", dataStr);
+                                }
+                            }
+                        }
+                    }
+
+                    aiMessage.content = completionText;
+
+                    const endTime = Date.now();
+                    const durationInSeconds = (endTime - startTime) / 1000;
+                    let tps = null;
+
+                    if (usage && usage.completion_tokens && durationInSeconds > 0) {
+                        tps = usage.completion_tokens / durationInSeconds;
+                    }
+
+                    // Re-render the final message bubble with meta info
+                    chatWindow.lastChild.remove(); // remove streaming message
+                    addMessageToChatWindow(aiMessage, tps); // add final message with TPS
+
+                    saveConversations();
+
+                } catch (error) {
+                    if (error.name === 'AbortError') {
+                        aiMessageContentElement.textContent = 'Request aborted.';
+                    } else {
+                        console.error('Error during chat completion:', error);
+                        aiMessageContentElement.textContent = `Error: ${error.message}`;
+                    }
+                    aiMessage.content = aiMessageContentElement.textContent;
+                    saveConversations();
+                } finally {
+                    sendButton.disabled = false;
+                    abortController = null;
+                }
+            }
+
+            // --- THEME SWITCHING ---
+            function applyTheme(theme) {
+                if (theme === 'dark') {
+                    document.body.classList.add('dark-mode');
+                    themeToggle.textContent = 'Switch to Light Mode';
+                } else {
+                    document.body.classList.remove('dark-mode');
+                    themeToggle.textContent = 'Switch to Dark Mode';
+                }
+            }
+
+            function toggleTheme() {
+                const currentTheme = localStorage.getItem('theme') || 'light';
+                const newTheme = currentTheme === 'light' ? 'dark' : 'light';
+                localStorage.setItem('theme', newTheme);
+                applyTheme(newTheme);
+            }
+
+            // --- EVENT LISTENERS ---
+            newChatButton.addEventListener('click', startNewChat);
+            messageForm.addEventListener('submit', handleFormSubmit);
+            themeToggle.addEventListener('click', toggleTheme);
+            searchConversations.addEventListener('input', renderChatHistory);
+
+            // --- INITIALIZATION ---
+            function initialize() {
+                const savedTheme = localStorage.getItem('theme') || 'light';
+                applyTheme(savedTheme);
+
+                loadConversations();
+
+                if (Object.keys(conversations).length === 0) {
+                    startNewChat();
+                } else {
+                    const lastChatId = Object.keys(conversations).sort((a,b) => conversations[b].timestamp - conversations[a].timestamp)[0];
+                    currentChatId = lastChatId;
+                    loadChat(currentChatId);
+                }
+
+                renderChatHistory();
+                fetchModels();
+            }
+
+            initialize();
+        });
+    </script>
+</body>
+</html>
